@@ -10,5 +10,8 @@ service cloud.firestore {
     match /users/{userId}/notes/{noteId} {
       allow read, create, update, delete: if request.auth != null && request.auth.uid == userId;
     }
+    match /users/{userId}/links/{linkId} {
+      allow read, create, update, delete: if request.auth != null && request.auth.uid == userId;
+    }
   }
 }

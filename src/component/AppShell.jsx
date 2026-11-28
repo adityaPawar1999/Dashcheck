@@ -7,6 +7,7 @@ import TaskProgress from './task/TaskProgress.jsx'
 import LoginScreen from './auth/LoginScreen.jsx'
 import TopNavbar from './navbar/TopNavbar.jsx'
 import NotesPad from './notes/NotesPad.jsx'
+import LinksPage from './LinksPage.jsx'
 import LoadingState from './LoadingState.jsx'
 
 const icon = { plus: '+' }
@@ -53,8 +54,9 @@ function App() {
   const [projectDialog, setProjectDialog] = useState(false)
   const [editingProjectId, setEditingProjectId] = useState(null)
   const [projectName, setProjectName] = useState('')
+  const [projectLink, setProjectLink] = useState('')
   const [projectColor, setProjectColor] = useState(projectColorOptions[0].hue)
-  const [activeTab, setActiveTab] = useState('projects')
+  const [activeTab, setActiveTab] = useState('links')
   const [highlightedProjectId, setHighlightedProjectId] = useState(null)
 
   useEffect(() => onAuthStateChanged(auth, currentUser => { setUser(currentUser); setAuthLoading(false) }), [])
@@ -81,11 +83,13 @@ function App() {
 
   const userProjects = () => collection(db, 'users', user.uid, 'projects')
 
-  const projectColors = projectColorMap(projects)
+  const visibleProjects = projects.filter(project => (project.category ?? 'personal') === activeTab)
+  const projectColors = projectColorMap(visibleProjects)
 
   function openCreateProject() {
     setEditingProjectId(null)
     setProjectName('')
+    setProjectLink('')
     setProjectColor(projectColorOptions[0].hue)
     setProjectDialog(true)
   }
@@ -93,6 +97,7 @@ function App() {
   function openRenameProject(project) {
     setEditingProjectId(project.id)
     setProjectName(project.name)
+    setProjectLink(project.keepLink ?? '')
     setProjectColor(projectColors.get(project.id) ?? projectColorOptions[0].hue)
     setProjectDialog(true)
   }
@@ -101,6 +106,7 @@ function App() {
     setProjectDialog(false)
     setEditingProjectId(null)
     setProjectName('')
+    setProjectLink('')
     setProjectColor(projectColorOptions[0].hue)
   }
 
@@ -108,11 +114,22 @@ function App() {
     event.preventDefault()
     const name = projectName.trim()
     if (!name) return
+    let keepLink = ''
+    if (projectLink.trim()) {
+      try {
+        const url = new URL(projectLink.trim())
+        if (url.protocol !== 'https:' || url.hostname !== 'keep.google.com') throw new Error()
+        keepLink = url.href
+      } catch {
+        setError('Enter a valid Google Keep link beginning with https://keep.google.com/')
+        return
+      }
+    }
     try {
       if (editingProjectId) {
-        await updateDoc(doc(db, 'users', user.uid, 'projects', editingProjectId), { name, color: projectColor })
+        await updateDoc(doc(db, 'users', user.uid, 'projects', editingProjectId), { name, color: projectColor, keepLink })
       } else {
-        await addDoc(userProjects(), { name, items: [], color: projectColor, position: projects.length, createdAt: serverTimestamp() })
+        await addDoc(userProjects(), { name, items: [], color: projectColor, keepLink, category: activeTab, position: visibleProjects.length, createdAt: serverTimestamp() })
       }
       setProjectName('')
       setEditingProjectId(null)
@@ -135,15 +152,16 @@ function App() {
     })
     try {
       await batch.commit()
-      setProjects(orderedProjects.map((project, position) => ({ ...project, position })))
+      const orderedById = new Map(orderedProjects.map((project, position) => [project.id, position]))
+      setProjects(current => current.map(project => orderedById.has(project.id) ? { ...project, position: orderedById.get(project.id) } : project))
     } catch (err) { setError(err.message) }
   }
 
   function moveProject(projectId, direction) {
-    const from = projects.findIndex(project => project.id === projectId)
+    const from = visibleProjects.findIndex(project => project.id === projectId)
     const to = from + direction
-    if (from < 0 || to < 0 || to >= projects.length) return
-    const reordered = [...projects]
+    if (from < 0 || to < 0 || to >= visibleProjects.length) return
+    const reordered = [...visibleProjects]
     const [project] = reordered.splice(from, 1)
     reordered.splice(to, 0, project)
     saveProjectOrder(reordered)
@@ -152,19 +170,19 @@ function App() {
   if (!user) return <LoginScreen />
 
   return <div className="app-shell">
-    <main className="main-content board-page">
+    <main className={`main-content board-page${activeTab === 'links' ? ' links-workspace' : ''}`}>
       <TopNavbar userEmail={user.email} onError={setError} activeTab={activeTab} onTabChange={setActiveTab} />
       {error && <div className="error-banner"><b>Firebase needs attention</b><span>{error}</span><button onClick={() => setError('')}>Dismiss</button></div>}
       <section className="board-content">
-        {activeTab === 'notes' ? <NotesPad userId={user.uid} onError={setError} /> : <>
-        {loading ? <LoadingState message="Loading your projects…" inline /> : projects.length ? <><TaskProgress projects={projects} projectColors={projectColors} onOpenProjectTasks={setHighlightedProjectId} onCreateProject={openCreateProject} /><div className="project-strip" aria-label="Your projects">
-          {projects.map((project, index) => <ProjectTaskCard
+        {activeTab === 'notes' ? <NotesPad userId={user.uid} onError={setError} /> : activeTab === 'links' ? <LinksPage userId={user.uid} onError={setError} /> : <>
+        {loading ? <LoadingState message="Loading your projects…" inline /> : visibleProjects.length ? <><TaskProgress projects={visibleProjects} projectColors={projectColors} onOpenProjectTasks={setHighlightedProjectId} onCreateProject={openCreateProject} /><div className="project-strip" aria-label={`${activeTab} projects`}>
+          {visibleProjects.map((project, index) => <ProjectTaskCard
             key={project.id}
             project={project}
             userId={user.uid}
             colorHue={projectColors.get(project.id)}
             projectIndex={index}
-            projectCount={projects.length}
+            projectCount={visibleProjects.length}
             onMoveProject={direction => moveProject(project.id, direction)}
             onRenameProject={openRenameProject}
             onDeleteProject={removeProject}
@@ -177,7 +195,7 @@ function App() {
       <footer className="footer"><span>Copyright {new Date().getFullYear()} Dashcheck</span><span className="footer-contact">Need help? <a href="mailto:adityapawar8909@gmail.com">adityapawar8909@gmail.com</a></span></footer>
     </main>
 
-    {projectDialog && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && closeProjectDialog()}><form className="modal" onSubmit={saveProject}><button type="button" className="modal-close" onClick={closeProjectDialog}>×</button><div className="modal-icon">▱</div><div className="page-eyebrow">{editingProjectId ? 'EDIT PROJECT' : 'NEW PROJECT'}</div><h2>{editingProjectId ? 'Edit your project' : 'What are you working on?'}</h2><p>{editingProjectId ? 'Update the name or choose a new color.' : 'Give your project a name and color to get started.'}</p><label htmlFor="project-name">Project name</label><input id="project-name" autoFocus maxLength="70" placeholder="e.g. Launch my portfolio" value={projectName} onChange={event => setProjectName(event.target.value)} /><fieldset className="project-color-field"><legend>Project color</legend><div className="project-color-options" role="radiogroup" aria-label="Choose project color">{projectColorOptions.map(option => <button key={option.hue} type="button" role="radio" aria-checked={projectColor === option.hue} aria-label={option.name} title={option.name} className={`project-color-option ${projectColor === option.hue ? 'is-selected' : ''}`} style={{ '--swatch-hue': option.hue }} onClick={() => setProjectColor(option.hue)}>{projectColor === option.hue && <span aria-hidden="true">✓</span>}</button>)}</div><span className="project-color-label">{projectColorOptions.find(option => option.hue === projectColor)?.name ?? 'Custom'}</span></fieldset><div className="modal-actions"><button type="button" className="secondary-button" onClick={closeProjectDialog}>Cancel</button><button className="primary-button" type="submit">{editingProjectId ? 'Save changes' : 'Create project'} <span>→</span></button></div></form></div>}
+    {projectDialog && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && closeProjectDialog()}><form className="modal" onSubmit={saveProject}><button type="button" className="modal-close" onClick={closeProjectDialog}>×</button><div className="modal-icon">▱</div><div className="page-eyebrow">{editingProjectId ? 'EDIT PROJECT' : 'NEW PROJECT'}</div><h2>{editingProjectId ? 'Edit your project' : 'What are you working on?'}</h2><p>{editingProjectId ? 'Update the name, link, or color.' : 'Give your project a name and color to get started.'}</p><label htmlFor="project-name">Project name</label><input id="project-name" autoFocus maxLength="70" placeholder="e.g. Launch my portfolio" value={projectName} onChange={event => setProjectName(event.target.value)} /><label htmlFor="project-keep-link">Google Keep link <span className="optional">OPTIONAL</span></label><input id="project-keep-link" type="url" placeholder="https://keep.google.com/..." value={projectLink} onChange={event => setProjectLink(event.target.value)} /><fieldset className="project-color-field"><legend>Project color</legend><div className="project-color-options" role="radiogroup" aria-label="Choose project color">{projectColorOptions.map(option => <button key={option.hue} type="button" role="radio" aria-checked={projectColor === option.hue} aria-label={option.name} title={option.name} className={`project-color-option ${projectColor === option.hue ? 'is-selected' : ''}`} style={{ '--swatch-hue': option.hue }} onClick={() => setProjectColor(option.hue)}>{projectColor === option.hue && <span aria-hidden="true">✓</span>}</button>)}</div><span className="project-color-label">{projectColorOptions.find(option => option.hue === projectColor)?.name ?? 'Custom'}</span></fieldset><div className="modal-actions"><button type="button" className="secondary-button" onClick={closeProjectDialog}>Cancel</button><button className="primary-button" type="submit">{editingProjectId ? 'Save changes' : 'Create project'} <span>→</span></button></div></form></div>}
   </div>
 }
 

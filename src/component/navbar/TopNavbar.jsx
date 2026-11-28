@@ -30,11 +30,13 @@ export default function TopNavbar({ userEmail, onError, activeTab, onTabChange }
       <span>dashcheck</span>
     </a>
     <nav className="workspace-nav" aria-label="Main navigation">
-      <button type="button" className={activeTab === 'projects' ? 'is-active' : ''} aria-current={activeTab === 'projects' ? 'page' : undefined} onClick={() => onTabChange('projects')}>Projects</button>
+      <button type="button" className={activeTab === 'links' ? 'is-active' : ''} aria-current={activeTab === 'links' ? 'page' : undefined} onClick={() => onTabChange('links')}>Links</button>
+      <button type="button" className={activeTab === 'personal' ? 'is-active' : ''} aria-current={activeTab === 'personal' ? 'page' : undefined} onClick={() => onTabChange('personal')}>Personal</button>
+      <button type="button" className={activeTab === 'professional' ? 'is-active' : ''} aria-current={activeTab === 'professional' ? 'page' : undefined} onClick={() => onTabChange('professional')}>Professional</button>
       <button type="button" className={activeTab === 'notes' ? 'is-active' : ''} aria-current={activeTab === 'notes' ? 'page' : undefined} onClick={() => onTabChange('notes')}>Notes</button>
       <button type="button" className={`music-nav-button ${musicPlaying ? 'is-playing' : ''}`} aria-pressed={musicPlaying} onClick={toggleMusic}><span aria-hidden="true">♫</span> The Weekly Drop</button>
     </nav>
-    <audio ref={musicRef} src="/music-of-week.mp4" preload="none" onEnded={() => setMusicPlaying(false)} onPause={() => setMusicPlaying(false)} onPlay={() => setMusicPlaying(true)} />
+    <audio ref={musicRef} src="/music-of-week.mp3" preload="none" onEnded={() => setMusicPlaying(false)} onPause={() => setMusicPlaying(false)} onPlay={() => setMusicPlaying(true)} />
     <div className="account-actions">
       <div className="account-identity" title={accountLabel}>
         <span className="account-avatar" aria-hidden="true">{initials}</span>

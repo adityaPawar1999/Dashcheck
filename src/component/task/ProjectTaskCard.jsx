@@ -106,7 +106,7 @@ export default function ProjectTaskCard({ project, userId, colorHue, projectInde
   return <article ref={projectCardRef} className={`project-card${highlightTasks ? ' is-highlighted' : ''}`} style={{ '--card-hue': colorHue }}>
     <div className="project-card-banner">
     <div className="project-card-head">
-      <h2 className="project-card-name" title={project.name}>{project.name}</h2>
+      <h2 className="project-card-name" title={project.name}>{project.keepLink ? <a className="project-card-name-link" href={project.keepLink} target="_blank" rel="noopener noreferrer">{project.name}</a> : project.name}</h2>
       <div className="project-card-actions">
         <button className="card-add-task" onClick={openAddItem}><span>+</span> Add task</button>
         <div className="menu-wrap">
@@ -115,6 +115,7 @@ export default function ProjectTaskCard({ project, userId, colorHue, projectInde
             <button role="menuitem" disabled={projectIndex === 0} onClick={() => { setOpenMenu(null); onMoveProject(-1) }}>Move left</button>
             <button role="menuitem" disabled={projectIndex === projectCount - 1} onClick={() => { setOpenMenu(null); onMoveProject(1) }}>Move right</button>
             <button role="menuitem" onClick={() => { setOpenMenu(null); onRenameProject(project) }}>Rename project</button>
+            <button role="menuitem" onClick={() => { setOpenMenu(null); onRenameProject(project) }}>{project.keepLink ? 'Edit link' : 'Add link'}</button>
             <button className="menu-danger" role="menuitem" onClick={() => { setOpenMenu(null); onDeleteProject(project) }}>Delete project</button>
           </div>}
         </div>
@@ -129,17 +130,9 @@ export default function ProjectTaskCard({ project, userId, colorHue, projectInde
         return <article className={`task-card ${item.done ? 'is-done' : ''} ${item.starred ? 'is-starred' : ''}`} key={item.id}>
           <button className="checkbox" onClick={() => updateItem(item.id, { done: !item.done })} aria-label={item.done ? 'Mark as not done' : 'Mark as done'}>{item.done && '✓'}</button>
           <div className="task-copy">
-            <div className="task-line"><h3>{item.title}</h3></div>
-            {!item.done && <span className="task-age">{pendingAge(item.createdAt, now)}</span>}
+            <div className="task-line"><h3>{item.title}</h3><button className="star-toggle" onClick={() => updateItem(item.id, { starred: !item.starred })} aria-label={item.starred ? `Unstar ${item.title}` : `Star ${item.title}`} aria-pressed={Boolean(item.starred)} title={item.starred ? 'Unstar task' : 'Star task'}>{item.starred ? '★' : '☆'}</button><div className="task-actions menu-wrap"><button className="more-button task-more-button" aria-label={`More options for ${item.title}`} aria-haspopup="menu" aria-expanded={openMenu === taskMenuId} onClick={() => setOpenMenu(openMenu === taskMenuId ? null : taskMenuId)}>⋮</button>{openMenu === taskMenuId && <div className="action-menu" role="menu"><button role="menuitem" onClick={() => { setOpenMenu(null); openEditItem(item) }}>Edit task</button><button className="menu-danger" role="menuitem" onClick={() => { setOpenMenu(null); removeItem(item.id) }}>Delete task</button></div>}</div></div>
             {item.description && <p>{item.description}</p>}
-          </div>
-          <button className="star-toggle" onClick={() => updateItem(item.id, { starred: !item.starred })} aria-label={item.starred ? `Unstar ${item.title}` : `Star ${item.title}`} aria-pressed={Boolean(item.starred)} title={item.starred ? 'Unstar task' : 'Star task'}>{item.starred ? '★' : '☆'}</button>
-          <div className="task-actions menu-wrap">
-            <button className="more-button task-more-button" aria-label={`More options for ${item.title}`} aria-haspopup="menu" aria-expanded={openMenu === taskMenuId} onClick={() => setOpenMenu(openMenu === taskMenuId ? null : taskMenuId)}>⋮</button>
-            {openMenu === taskMenuId && <div className="action-menu" role="menu">
-              <button role="menuitem" onClick={() => { setOpenMenu(null); openEditItem(item) }}>Edit task</button>
-              <button className="menu-danger" role="menuitem" onClick={() => { setOpenMenu(null); removeItem(item.id) }}>Delete task</button>
-            </div>}
+            {!item.done && <span className="task-age">{pendingAge(item.createdAt, now)}</span>}
           </div>
         </article>
       })}
