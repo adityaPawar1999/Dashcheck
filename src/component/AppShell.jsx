@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { onAuthStateChanged } from 'firebase/auth'
 import { addDoc, collection, deleteDoc, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore'
 import { auth, db } from '../firebase'
@@ -9,6 +9,9 @@ import TopNavbar from './navbar/TopNavbar.jsx'
 import NotesPad from './notes/NotesPad.jsx'
 import LinksPage from './LinksPage.jsx'
 import LoadingState from './LoadingState.jsx'
+import ProfilePage from './auth/ProfilePage.jsx'
+
+const LinksRobotBackground = lazy(() => import('./LinksRobotBackground.jsx'))
 
 const icon = { plus: '+' }
 const projectColorOptions = [
@@ -58,6 +61,7 @@ function App() {
   const [projectColor, setProjectColor] = useState(projectColorOptions[0].hue)
   const [activeTab, setActiveTab] = useState('links')
   const [highlightedProjectId, setHighlightedProjectId] = useState(null)
+  const [profileReturnTab, setProfileReturnTab] = useState('links')
 
   useEffect(() => onAuthStateChanged(auth, currentUser => { setUser(currentUser); setAuthLoading(false) }), [])
 
@@ -171,10 +175,11 @@ function App() {
 
   return <div className="app-shell">
     <main className={`main-content board-page${activeTab === 'links' ? ' links-workspace' : ''}`}>
-      <TopNavbar userEmail={user.email} onError={setError} activeTab={activeTab} onTabChange={setActiveTab} />
+      {activeTab === 'links' && <Suspense fallback={null}><LinksRobotBackground /></Suspense>}
+      <TopNavbar onError={setError} activeTab={activeTab} onTabChange={setActiveTab} onOpenProfile={() => { setProfileReturnTab(activeTab === 'profile' ? profileReturnTab : activeTab); setActiveTab('profile') }} />
       {error && <div className="error-banner"><b>Firebase needs attention</b><span>{error}</span><button onClick={() => setError('')}>Dismiss</button></div>}
       <section className="board-content">
-        {activeTab === 'notes' ? <NotesPad userId={user.uid} onError={setError} /> : activeTab === 'links' ? <LinksPage userId={user.uid} onError={setError} /> : <>
+        {activeTab === 'profile' ? <ProfilePage user={user} onBack={() => setActiveTab(profileReturnTab)} /> : activeTab === 'notes' ? <NotesPad userId={user.uid} onError={setError} /> : activeTab === 'links' ? <LinksPage userId={user.uid} onError={setError} /> : <>
         {loading ? <LoadingState message="Loading your projects…" inline /> : visibleProjects.length ? <><TaskProgress projects={visibleProjects} projectColors={projectColors} onOpenProjectTasks={setHighlightedProjectId} onCreateProject={openCreateProject} /><div className="project-strip" aria-label={`${activeTab} projects`}>
           {visibleProjects.map((project, index) => <ProjectTaskCard
             key={project.id}

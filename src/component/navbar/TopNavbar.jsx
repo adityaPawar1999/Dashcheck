@@ -2,11 +2,10 @@ import { useRef, useState } from 'react'
 import SignOutButton from '../auth/SignOutButton.jsx'
 import BrandMark from '../BrandMark.jsx'
 
-export default function TopNavbar({ userEmail, onError, activeTab, onTabChange }) {
+export default function TopNavbar({ onError, activeTab, onTabChange, onOpenProfile }) {
   const musicRef = useRef(null)
   const [musicPlaying, setMusicPlaying] = useState(false)
-  const accountLabel = userEmail || 'Account'
-  const initials = accountLabel.trim().slice(0, 1).toUpperCase()
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
 
   async function toggleMusic() {
     const music = musicRef.current
@@ -38,11 +37,15 @@ export default function TopNavbar({ userEmail, onError, activeTab, onTabChange }
     </nav>
     <audio ref={musicRef} src="/music-of-week.mp3" preload="none" onEnded={() => setMusicPlaying(false)} onPause={() => setMusicPlaying(false)} onPlay={() => setMusicPlaying(true)} />
     <div className="account-actions">
-      <div className="account-identity" title={accountLabel}>
-        <span className="account-avatar" aria-hidden="true">{initials}</span>
-        <span className="user-email">{accountLabel}</span>
+      <div className="profile-menu-wrap">
+        <button type="button" className="profile-icon-button" aria-label="Open profile menu" aria-expanded={profileMenuOpen} onClick={() => setProfileMenuOpen(open => !open)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.5-3.4 3.2-5.5 7-5.5s6.5 2.1 7 5.5"/></svg>
+        </button>
+        {profileMenuOpen && <div className="profile-menu" role="menu">
+          <button type="button" role="menuitem" onClick={() => { setProfileMenuOpen(false); onOpenProfile() }}>Profile</button>
+          <SignOutButton onError={onError} />
+        </div>}
       </div>
-      <SignOutButton onError={onError} />
     </div>
   </header>
 }
